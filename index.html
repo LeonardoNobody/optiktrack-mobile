@@ -16,7 +16,7 @@
 .serial-raw{font-size:18px;font-weight:750;color:#ecf5ff;overflow-wrap:anywhere;padding:9px 12px;background:#071d32;border-radius:9px;margin:9px 0}
 .serial-helper{color:#b8cfdf;font-size:12px}
 </style></head><body><main class="wrap">
-<header><span class="logo">◉</span><div><h1>OptikTrack Mobile</h1><div class="sub">Estação de recebimento · Piloto 1988 · v0.9.5</div></div></header>
+<header><span class="logo">◉</span><div><h1>OptikTrack Mobile</h1><div class="sub">Estação de recebimento · Piloto 1988 · v0.9.6</div></div></header>
 <section class="card"><div class="bar"><strong>Estação de recebimento</strong><span id="stationIndicator" class="pill">Verificando estação…</span></div><p class="fine" id="authStatus">Preparando sessão de recebimento.</p>
 <div id="stationHelp" class="notice hidden" role="status"><span id="stationHelpText">Estação ainda não ativada.</span><p class="fine">O administrador ativa este navegador uma única vez. Abra sempre o leitor pelo mesmo navegador e evite navegação anônima.</p><a id="stationActivateLink" href="./ativar.html" style="color:#7ce8f3;font-weight:750">Ativar este aparelho</a> <button type="button" id="stationRetry" class="alt" style="margin-left:8px;padding:8px">Verificar novamente</button></div></section>
 <section class="card"><h2>1. Ler códigos dos romaneios</h2><div class="camera"><video id="video" muted autoplay playsinline></video><div id="scanFeedback" class="scan-feedback" role="status" aria-live="off"><span id="scanFeedbackIcon" class="scan-feedback-icon">✓</span><div><div id="scanFeedbackTitle" class="scan-feedback-main">Código identificado</div><div id="scanFeedbackSub" class="scan-feedback-sub"></div></div></div><div class="guide"></div><div class="camera-caption">Aponte para o código inferior do pedido</div></div>
@@ -31,7 +31,8 @@
  <div class="buttons"><button id="serialConnect" type="button">Conectar leitor USB</button><button id="serialDisconnect" type="button" class="alt" disabled>Desconectar</button></div>
  <div id="serialStatus" class="serial-status" aria-live="polite">Aguardando conexão. Feche o PuTTY antes de conectar.</div>
  <div class="serial-raw" id="serialLast">Nenhum código recebido</div>
- <div class="serial-helper">Somente números de pedido de 6 a 12 dígitos entram automaticamente na fila. Códigos com letras são exibidos para validação do padrão do fornecedor, sem retirar prefixos.</div>
+ <div class="serial-helper">ZEISS: códigos M + zeros + pedido são interpretados após leitura. Outros formatos permanecem na lista de conferência, sem baixa automática.</div>
+<div class="notice" style="margin-top:12px"><strong>Leituras a identificar: <span id="serialUnknownCount">0</span></strong><div id="serialUnknownList" class="fine">Nenhuma leitura pendente.</div></div>
 </section>
 <section class="card"><h2>2. Último código reconhecido</h2><div class="big" id="last">—</div><div id="lastRaw">Nenhuma leitura ainda.</div><p class="fine">Consulta automática, sem digitar a OS.</p></section>
 <section class="card"><div class="sticky"><h2>3. Pedidos identificados</h2><div id="stats" class="fine">Nenhum pedido na fila.</div><div id="lookupInfo" class="fine" aria-live="polite">Aguardando leitura.</div></div><div id="queue" aria-live="polite">Nenhuma leitura ainda.</div><div class="buttons"><button id="refreshList" class="alt" type="button">Reconsultar fila</button><button id="clear" class="alt" type="button">Limpar fila</button></div></section>
@@ -75,6 +76,8 @@ draw();
 
 const TOKEN_KEY='ot_station_v09';let stationToken='',stationActive=false,writing=false,queueBusy=false,serial=0;
 const pendingCodes=[],queued=new Map();
+// Rastreia a origem da leitura para impedir que um código ZEISS seja aplicado a outro laboratório.
+const serialExpectedLab=new Map();
 function appStatus(s,error=false){$('authStatus').textContent=s;$('authStatus').className=error?'error':'fine';$('stationIndicator').textContent=error?'Indisponível':stationActive?'Loja 1988 · Ativa':'Verificando…';$('stationIndicator').className='pill '+(stationActive?'good':'bad');$('stationHelp').classList.toggle('hidden',!error);$('stationHelpText').textContent=s;}
 let bridgeReady=false,bridgePort=null,bridgeIndex=0,bridgeNonce='';const bridgePending=new Map();
 function trustedBridgeOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'))}catch(_){return false}}
@@ -103,9 +106,14 @@ function updateQueue(){const root=$('queue');root.replaceChildren();let good=0,i
  $('stats').textContent=queued.size+' pedido(s) • '+good+' aguardando baixa • '+issues+' alerta(s)';$('receiveBatch').disabled=!stationActive||writing||queueBusy||good===0;
 }
 function enqueueScan(number){const code=normalized(number);if(!/^\d{6,12}$/.test(code)||queued.has(code)||writing)return;queued.set(code,{state:'pending',label:'Consultando…'});pendingCodes.push(code);updateQueue();drainQueue()}
-function clearQueue(){if(writing)return;latestScanCode='';feedback('wait','Fila limpa','Pronto para a próxima leitura.');serial++;pendingCodes.length=0;queued.clear();updateQueue();$('lookupInfo').textContent='Fila limpa.'}
+function clearQueue(){if(writing)return;serialExpectedLab.clear();if(typeof window.otClearUnknownSerial==='function')window.otClearUnknownSerial();latestScanCode='';feedback('wait','Fila limpa','Pronto para a próxima leitura.');serial++;pendingCodes.length=0;queued.clear();updateQueue();$('lookupInfo').textContent='Fila limpa.'}
 async function drainQueue(){if(queueBusy||!stationActive)return;queueBusy=true;const epoch=serial;
- try{while(pendingCodes.length&&epoch===serial){const code=pendingCodes.shift();if(!queued.has(code))continue;try{const item=await rpc('otConsultar',stationToken,code);if(epoch!==serial)break;queued.set(code,{...item,label:({ready:'Aguardando baixa',received:'Já recebido',missing:'Não localizado',blocked:'Bloqueado'})[item.state]||item.state});if(latestScanCode===code){if(item.state==='ready')feedback('good','✓ PEDIDO LOCALIZADO','OS '+(item.os||'—')+' • pedido '+code+' adicionado à fila.',true);else if(item.state==='received')feedback('warn','JÁ RECEBIDO','Pedido '+code+' já consta como recebido.',true);else feedback('bad',item.state==='missing'?'PEDIDO NÃO ENCONTRADO':'PEDIDO BLOQUEADO','Pedido '+code+' • confira o romaneio.',true)}$('lookupInfo').textContent='Consulta realizada. Confira a fila.'}catch(e){queued.set(code,{state:'error',label:'Erro',detail:e.message});if(latestScanCode===code)feedback('bad','FALHA NA CONSULTA','Pedido '+code+' • tente reconsultar.',true);$('lookupInfo').textContent=e.message;}updateQueue()}}
+ try{while(pendingCodes.length&&epoch===serial){const code=pendingCodes.shift();if(!queued.has(code))continue;try{const item=await rpc('otConsultar',stationToken,code);if(epoch!==serial)break;
+    const expectedLab=serialExpectedLab.get(code);
+    if(expectedLab && (item.state==='ready'||item.state==='received') && !String(item.lab||'').toUpperCase().includes(expectedLab)){
+      item.state='blocked';item.detail='O código foi identificado como '+expectedLab+', mas a ficha encontrada pertence a '+(item.lab||'outro laboratório')+'. Não realizar baixa.';
+    }
+    queued.set(code,{...item,label:({ready:'Aguardando baixa',received:'Já recebido',missing:'Não localizado',blocked:'Bloqueado'})[item.state]||item.state});if(latestScanCode===code){if(item.state==='ready')feedback('good','✓ PEDIDO LOCALIZADO','OS '+(item.os||'—')+' • pedido '+code+' adicionado à fila.',true);else if(item.state==='received')feedback('warn','JÁ RECEBIDO','Pedido '+code+' já consta como recebido.',true);else feedback('bad',item.state==='missing'?'PEDIDO NÃO ENCONTRADO':'PEDIDO BLOQUEADO','Pedido '+code+' • confira o romaneio.',true)}$('lookupInfo').textContent='Consulta realizada. Confira a fila.'}catch(e){queued.set(code,{state:'error',label:'Erro',detail:e.message});if(latestScanCode===code)feedback('bad','FALHA NA CONSULTA','Pedido '+code+' • tente reconsultar.',true);$('lookupInfo').textContent=e.message;}updateQueue()}}
  finally{queueBusy=false;updateQueue();if(pendingCodes.length&&stationActive&&epoch===serial)drainQueue()}}
 async function initialize(){
  stationActive=false;
@@ -127,13 +135,17 @@ $('receiveBatch').addEventListener('click',async()=>{if(writing||queueBusy||!sta
 $('stationRetry').addEventListener('click',()=>{if(bridgeReady)initialize();else location.reload()});
 updateQueue();connectBridge();
 
-// OptikTrack v0.9.5 — fonte de leitura serial opcional (Web Serial)
+// OptikTrack v0.9.6 — fonte de leitura serial opcional (Web Serial)
 // Não altera autenticação, consultas, fila ou baixa em lote.
 (function(){
  'use strict';
  const connect=$('serialConnect'),disconnect=$('serialDisconnect'),label=$('serialIndicator'),info=$('serialStatus'),last=$('serialLast');
  if(!connect||!disconnect)return;
  let port=null,readerSerial=null,reading=false,buffer='',loopPromise=null;
+ const unknown=new Map();
+ const unknownCount=$('serialUnknownCount'),unknownList=$('serialUnknownList');
+ function paintUnknown(){unknownCount.textContent=String(unknown.size);unknownList.replaceChildren();if(!unknown.size){unknownList.textContent='Nenhuma leitura pendente.';return;}for(const [raw,entry] of unknown){const row=document.createElement('div');row.style.padding='5px 0';row.textContent=raw+' · '+entry.time+(entry.count>1?' · '+entry.count+' leituras':'');unknownList.append(row);}}
+ window.otClearUnknownSerial=()=>{unknown.clear();paintUnknown()};
  const supported=!!(navigator.serial&&window.isSecureContext);
  const say=(message)=>{info.textContent=message;};
  const setState=(on)=>{label.textContent=on?'Conectado':'Desconectado';connect.disabled=on;disconnect.disabled=!on;};
@@ -142,12 +154,23 @@ updateQueue();connectBridge();
    const code=String(raw||'').trim().replace(/[\u0000-\u001f]/g,'');
    if(!code)return;
    last.textContent='Código recebido: '+code;
-   if(/^\d{6,12}$/.test(code)){
-     gotCode(code);
-     say('Código numérico enviado para consulta. Confira a OS na fila antes de baixar.');
+   let pedido='';let expectedLab='';
+   if(/^\d{6,12}$/.test(code))pedido=code;
+   else {
+     // Padrão confirmado no romaneio ZEISS: M0004606789 = pedido 4606789.
+     // Exigir M + ao menos dois zeros + 6–12 dígitos, sem outros caracteres.
+     const match=/^M0{2,}([1-9]\d{5,11})$/.exec(code);
+     if(match){pedido=match[1];expectedLab='ZEISS';}
+   }
+   if(pedido){
+     if(expectedLab)serialExpectedLab.set(pedido,expectedLab);
+     gotCode(pedido);
+     say((expectedLab?expectedLab+': '+code+' → pedido '+pedido+'. ':'Pedido numérico '+pedido+'. ')+ 'Consulta enviada; confira a OS na fila.');
    }else{
-     feedback('warn','CÓDIGO PRECISA DE CONFERÊNCIA',code+' • formato ainda não mapeado.',true);
-     say('Leitura recebida, mas NÃO enviada para a fila. Precisamos identificar o formato do fornecedor.');
+     const previous=unknown.get(code)||{count:0,time:new Date().toLocaleTimeString('pt-BR')};
+     previous.count++;unknown.set(code,previous);paintUnknown();
+     feedback('warn','CÓDIGO A IDENTIFICAR',code+' • leitura guardada para conferência.',true);
+     say('Formato ainda não identificado. Código adicionado à lista de conferência; nenhuma baixa será feita.');
    }
  }
  function chunks(text){
