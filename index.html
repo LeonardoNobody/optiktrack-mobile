@@ -9,8 +9,14 @@
 .scan-feedback-icon{font-size:30px;font-weight:900;flex:none;line-height:1}.scan-feedback-main{font-size:17px;font-weight:800;line-height:1.2}.scan-feedback-sub{font-size:13px;margin-top:3px;color:#e5f5fb;overflow-wrap:anywhere}
 .scan-summary{margin-top:11px;padding:13px;border-radius:12px;background:#09243b;border:1px solid #426884;min-height:70px}.scan-summary.good{background:#103d31;border-color:#34c990}.scan-summary.wait{background:#473819;border-color:#c69b43}.scan-summary.warn{background:#483818;border-color:#d5a948}.scan-summary.bad{background:#512b30;border-color:#ed7777}.scan-summary-title{font-weight:850;font-size:18px}.scan-summary-detail{font-size:14px;margin-top:5px;color:#e4f0f7}
 @media (prefers-reduced-motion:reduce){.scan-feedback{transition:none}}
+
+/* Scanner físico: opcional no Chrome desktop */
+.serial-card .buttons{margin-bottom:5px}
+.serial-status{font-size:13px;color:#cfe3f2;overflow-wrap:anywhere}
+.serial-raw{font-size:18px;font-weight:750;color:#ecf5ff;overflow-wrap:anywhere;padding:9px 12px;background:#071d32;border-radius:9px;margin:9px 0}
+.serial-helper{color:#b8cfdf;font-size:12px}
 </style></head><body><main class="wrap">
-<header><span class="logo">◉</span><div><h1>OptikTrack Mobile</h1><div class="sub">Estação de recebimento · Piloto 1988 · v0.9.4</div></div></header>
+<header><span class="logo">◉</span><div><h1>OptikTrack Mobile</h1><div class="sub">Estação de recebimento · Piloto 1988 · v0.9.5</div></div></header>
 <section class="card"><div class="bar"><strong>Estação de recebimento</strong><span id="stationIndicator" class="pill">Verificando estação…</span></div><p class="fine" id="authStatus">Preparando sessão de recebimento.</p>
 <div id="stationHelp" class="notice hidden" role="status"><span id="stationHelpText">Estação ainda não ativada.</span><p class="fine">O administrador ativa este navegador uma única vez. Abra sempre o leitor pelo mesmo navegador e evite navegação anônima.</p><a id="stationActivateLink" href="./ativar.html" style="color:#7ce8f3;font-weight:750">Ativar este aparelho</a> <button type="button" id="stationRetry" class="alt" style="margin-left:8px;padding:8px">Verificar novamente</button></div></section>
 <section class="card"><h2>1. Ler códigos dos romaneios</h2><div class="camera"><video id="video" muted autoplay playsinline></video><div id="scanFeedback" class="scan-feedback" role="status" aria-live="off"><span id="scanFeedbackIcon" class="scan-feedback-icon">✓</span><div><div id="scanFeedbackTitle" class="scan-feedback-main">Código identificado</div><div id="scanFeedbackSub" class="scan-feedback-sub"></div></div></div><div class="guide"></div><div class="camera-caption">Aponte para o código inferior do pedido</div></div>
@@ -19,6 +25,14 @@
 <div class="buttons"><button id="start" type="button">Iniciar leitura</button><button id="stop" class="alt" disabled type="button">Parar câmera</button></div>
 <div id="zoomRow" class="settings hidden"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="3" step="0.1" value="1"><span id="zoomLabel" class="pill">1×</span></div>
 <div class="tools"><button id="torch" class="alt hidden" type="button">Ligar lanterna</button><button id="mode" class="alt" type="button">Leitura: contínua</button></div><p class="fine" id="engine">Motor de leitura pronto.</p></section>
+<section class="card serial-card" id="otSerialCard">
+ <div class="bar"><h2 style="margin:0">Leitor USB / RS232</h2><span class="pill" id="serialIndicator">Desconectado</span></div>
+ <p class="fine">No Chrome do computador: conecte o Honeywell pela porta COM. A câmera do celular continua disponível acima.</p>
+ <div class="buttons"><button id="serialConnect" type="button">Conectar leitor USB</button><button id="serialDisconnect" type="button" class="alt" disabled>Desconectar</button></div>
+ <div id="serialStatus" class="serial-status" aria-live="polite">Aguardando conexão. Feche o PuTTY antes de conectar.</div>
+ <div class="serial-raw" id="serialLast">Nenhum código recebido</div>
+ <div class="serial-helper">Somente números de pedido de 6 a 12 dígitos entram automaticamente na fila. Códigos com letras são exibidos para validação do padrão do fornecedor, sem retirar prefixos.</div>
+</section>
 <section class="card"><h2>2. Último código reconhecido</h2><div class="big" id="last">—</div><div id="lastRaw">Nenhuma leitura ainda.</div><p class="fine">Consulta automática, sem digitar a OS.</p></section>
 <section class="card"><div class="sticky"><h2>3. Pedidos identificados</h2><div id="stats" class="fine">Nenhum pedido na fila.</div><div id="lookupInfo" class="fine" aria-live="polite">Aguardando leitura.</div></div><div id="queue" aria-live="polite">Nenhuma leitura ainda.</div><div class="buttons"><button id="refreshList" class="alt" type="button">Reconsultar fila</button><button id="clear" class="alt" type="button">Limpar fila</button></div></section>
 <section class="card" id="receiving"><h2>4. Confirmar recebimentos</h2><div class="notice good">Piloto conectado apenas à cópia de testes da loja 1988.</div><p class="fine">Confira as OS correspondentes aos romaneios físicos antes de confirmar.</p><div id="writeInfo" class="fine" aria-live="polite">Nenhuma baixa realizada nesta sessão.</div><div class="buttons"><button id="receiveBatch" type="button" disabled>Confirmar baixas válidas</button></div></section>
@@ -112,4 +126,80 @@ $('receiveBatch').addEventListener('click',async()=>{if(writing||queueBusy||!sta
 });
 $('stationRetry').addEventListener('click',()=>{if(bridgeReady)initialize();else location.reload()});
 updateQueue();connectBridge();
+
+// OptikTrack v0.9.5 — fonte de leitura serial opcional (Web Serial)
+// Não altera autenticação, consultas, fila ou baixa em lote.
+(function(){
+ 'use strict';
+ const connect=$('serialConnect'),disconnect=$('serialDisconnect'),label=$('serialIndicator'),info=$('serialStatus'),last=$('serialLast');
+ if(!connect||!disconnect)return;
+ let port=null,readerSerial=null,reading=false,buffer='',loopPromise=null;
+ const supported=!!(navigator.serial&&window.isSecureContext);
+ const say=(message)=>{info.textContent=message;};
+ const setState=(on)=>{label.textContent=on?'Conectado':'Desconectado';connect.disabled=on;disconnect.disabled=!on;};
+ if(!supported){connect.disabled=true;say('Leitura USB disponível no Chrome ou Edge para computador, em HTTPS. No celular, use a câmera.');return;}
+ function consume(raw){
+   const code=String(raw||'').trim().replace(/[\u0000-\u001f]/g,'');
+   if(!code)return;
+   last.textContent='Código recebido: '+code;
+   if(/^\d{6,12}$/.test(code)){
+     gotCode(code);
+     say('Código numérico enviado para consulta. Confira a OS na fila antes de baixar.');
+   }else{
+     feedback('warn','CÓDIGO PRECISA DE CONFERÊNCIA',code+' • formato ainda não mapeado.',true);
+     say('Leitura recebida, mas NÃO enviada para a fila. Precisamos identificar o formato do fornecedor.');
+   }
+ }
+ function chunks(text){
+   buffer+=text;
+   if(buffer.length>2000){buffer='';say('Leitura muito longa descartada; confira a configuração serial.');return;}
+   const lines=buffer.split(/\r\n|\n|\r/);
+   buffer=lines.pop()||'';
+   for(const line of lines)consume(line);
+ }
+ async function readLoop(p){
+   const decoder=new TextDecoder();
+   try{
+     while(reading&&p.readable){
+       readerSerial=p.readable.getReader();
+       try{
+         for(;;){
+           const {value,done}=await readerSerial.read();
+           if(done||!reading)break;
+           if(value)chunks(decoder.decode(value,{stream:true}));
+         }
+       }finally{try{readerSerial.releaseLock()}catch(_){}readerSerial=null;}
+       break;
+     }
+   }catch(e){if(reading)say('Falha de leitura serial: '+(e?.message||e));}
+   finally{
+     if(reading){reading=false;try{await p.close()}catch(_){}port=null;setState(false);}
+   }
+ }
+ async function closePort(){
+   reading=false;
+   try{if(readerSerial)await readerSerial.cancel()}catch(_){}
+   try{if(loopPromise)await loopPromise}catch(_){}
+   if(port){try{await port.close()}catch(_){}port=null;}
+   buffer='';setState(false);say('Leitor USB desconectado.');
+ }
+ connect.addEventListener('click',async()=>{
+   if(reading)return;
+   connect.disabled=true;
+   try{
+     // Exige escolha explícita do usuário; não solicita portas silenciosamente.
+     port=await navigator.serial.requestPort();
+     await port.open({baudRate:9600,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+     reading=true;buffer='';setState(true);
+     say('Lendo a porta serial (9600, 8N1). Aponte o Honeywell para o código inferior do romaneio.');
+     loopPromise=readLoop(port);
+   }catch(e){
+     try{if(port)await port.close()}catch(_){}port=null;reading=false;setState(false);
+     say(e?.name==='NotFoundError'?'Seleção cancelada.':'Não foi possível conectar: '+(e?.message||e)+'. Feche o PuTTY e tente novamente.');
+   }
+ });
+ disconnect.addEventListener('click',closePort);
+ navigator.serial.addEventListener?.('disconnect',()=>{if(reading)closePort();});
+})();
+
 </script></body></html>
