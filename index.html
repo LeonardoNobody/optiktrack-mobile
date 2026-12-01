@@ -1,234 +1,265 @@
-/** OptikTrack Estação 0.9 — projeto Apps Script SEPARADO, vinculado à CÓPIA do Controle 1988.
- * Publicação: Aplicativo da Web / Executar como: Eu / Acesso: Qualquer pessoa.
- * ATENÇÃO: a URL é pública; todas as operações de leitura e escrita exigem token de estação.
- * Não colar credenciais em HTML. Não instalar no projeto que já tem doGet.
- */
-const OT_MONTHS = /^(JANEIRO|FEVEREIRO|MARÇO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO) 20\d\d$/i;
-const OT_TEST = /(?:^|[\s_\-])(TESTE|TESTES|COPIA|CÓPIA|SANDBOX|PILOTO)(?:$|[\s_\-])/i;
-const OT_LOG = 'OT_LOG_ESTACAO';
-const OT_STATIONS_KEY = 'OT_STATIONS_V09';
-const OT_ENROLL_KEY = 'OT_ENROLL_V09';
-const OT_SHEET_KEY = 'OT_SHEET_ID';
-const OT_CRYPTO_BYTES = 32;
-const OT_MIN_CODE = 6, OT_MAX_CODE = 12;
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#081a2d"><title>OptikTrack · Recebimento</title><style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}*{box-sizing:border-box}body{background:#07192c;color:#ecf5ff;margin:0}.wrap{max-width:560px;margin:0 auto;padding:20px 14px 50px}header{display:flex;gap:12px;align-items:center;margin-bottom:18px}.logo{display:grid;place-items:center;background:#e1faff;color:#102c46;width:43px;height:43px;border-radius:12px;font-size:26px;font-weight:800}h1{font-size:22px;margin:0}.sub,.note{color:#aac4d9;font-size:12px}.card{border:1px solid #2a4f70;background:#12314e;border-radius:18px;padding:16px;margin:0 0 14px}h2{font-size:17px;margin:0 0 12px}button{appearance:none;border:0;border-radius:11px;padding:13px 14px;font:700 15px system-ui;cursor:pointer;background:#35c0cf;color:#092137}button.alt{background:#294d6d;color:#e7f5ff}button:disabled{opacity:.45;cursor:not-allowed}.buttons{display:flex;gap:9px;margin:12px 0}.buttons button{flex:1;min-width:0}.camera{position:relative;overflow:hidden;border-radius:14px;background:#030f1a;aspect-ratio:16/10;border:1px solid #41617e}.camera video{width:100%;height:100%;object-fit:cover;display:block}.guide{pointer-events:none;position:absolute;left:7%;right:7%;top:30%;height:40%;border:2px solid rgba(67,234,226,.86);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.16) inset}.guide::after{content:"";position:absolute;left:7%;right:7%;top:50%;border-top:1px solid rgba(99,244,233,.65)}.camera-caption{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:12px;color:#ebfbfe;text-shadow:0 1px 4px #000}.live{display:flex;gap:7px;align-items:center;color:#bcd5e8;font-size:12px;margin-top:9px}.dot{background:#657d8c;width:8px;height:8px;border-radius:50%}.dot.on{background:#45dfa7}.fine{color:#bad1e4;font-size:13px;line-height:1.5}.settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.settings label{font-size:13px;color:#d7e6f2}.settings input[type=range]{flex:1;min-width:110px;accent-color:#37c5cd}.pill{border:1px solid #426581;border-radius:30px;font-size:11px;padding:5px 9px;color:#d1e6f7}.big{font-weight:800;font-size:36px;letter-spacing:1px;overflow-wrap:anywhere;margin:4px 0}.ok{color:#71e7bb}.error{color:#ffbaba}.log{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid #2d4d69;gap:9px}.log span{font-variant-numeric:tabular-nums}.input{border:1px solid #4b718e;border-radius:10px;background:#071d32;color:white;width:100%;padding:11px;font-size:17px}small{font-size:11px;color:#acc4d9}#lastRaw{font-size:13px;color:#b6d5e9;overflow-wrap:anywhere}.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{font-size:12px;padding:10px}.hidden{display:none!important}.field{margin:10px 0}.field label{display:block;font-size:12px;color:#b6d5e9;margin:0 0 5px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.notice{border:1px solid #416381;border-radius:11px;padding:12px;margin:10px 0;color:#cde3f0}.notice.good{border-color:#227d64;color:#a9f1d5}.notice.bad{border-color:#c95858;color:#ffd2d2}.kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #34516b;padding:9px 0}.kv strong{overflow-wrap:anywhere;text-align:right;max-width:65%}.subtle{opacity:.85}
 
-function doGet(e) {
-  // Backend em iframe, sem câmera. O scanner roda no GitHub Pages em HTTPS.
-  const tpl=HtmlService.createTemplateFromFile('Bridge');
-  tpl.nonce=(e?.parameter?.nonce||'').toString();
-  if (!/^[a-f0-9]{32,64}$/.test(tpl.nonce)) return HtmlService.createHtmlOutput('Ponte não autorizada.');
-  return tpl.evaluate()
-    .setTitle('OptikTrack · Ponte protegida')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+.queue-item{border:1px solid #355976;padding:12px;margin:9px 0;border-radius:12px;background:#0a263e}.queue-head{display:flex;justify-content:space-between;gap:7px;align-items:center}.pill.good{color:#73e9bf;border-color:#217b60}.pill.bad{color:#ffb4b4;border-color:#a74444}#queue .fine{margin-top:5px}.sticky{position:sticky;top:0;z-index:2;background:#07192c;padding:6px 0 9px}
+#stateline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#queue .queue-item{line-height:1.45}#receiving{border-color:#227d64}.small-btn{font-size:12px}.bar{display:flex;justify-content:space-between;align-items:center;gap:10px}.dangerline{color:#ffbaba}#stationIndicator{font-size:12px}
+/* Feedback grande e acessível durante a leitura contínua */
+.scan-feedback{position:absolute;z-index:3;top:12px;left:10px;right:10px;display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:13px;background:rgba(5,22,37,.96);border:2px solid #5b829d;box-shadow:0 5px 23px #0009;transform:translateY(-140%);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none}
+.scan-feedback.show{transform:translateY(0);opacity:1}.scan-feedback.wait{border-color:#f1c15a}.scan-feedback.good{border-color:#39d69e;background:rgba(11,65,49,.96)}.scan-feedback.warn{border-color:#e9be56;background:rgba(81,58,18,.96)}.scan-feedback.bad{border-color:#ff7777;background:rgba(88,32,38,.97)}
+.scan-feedback-icon{font-size:30px;font-weight:900;flex:none;line-height:1}.scan-feedback-main{font-size:17px;font-weight:800;line-height:1.2}.scan-feedback-sub{font-size:13px;margin-top:3px;color:#e5f5fb;overflow-wrap:anywhere}
+.scan-summary{margin-top:11px;padding:13px;border-radius:12px;background:#09243b;border:1px solid #426884;min-height:70px}.scan-summary.good{background:#103d31;border-color:#34c990}.scan-summary.wait{background:#473819;border-color:#c69b43}.scan-summary.warn{background:#483818;border-color:#d5a948}.scan-summary.bad{background:#512b30;border-color:#ed7777}.scan-summary-title{font-weight:850;font-size:18px}.scan-summary-detail{font-size:14px;margin-top:5px;color:#e4f0f7}
+@media (prefers-reduced-motion:reduce){.scan-feedback{transition:none}}
+
+/* Scanner físico: opcional no Chrome desktop */
+.serial-card .buttons{margin-bottom:5px}
+.serial-status{font-size:13px;color:#cfe3f2;overflow-wrap:anywhere}
+.serial-raw{font-size:18px;font-weight:750;color:#ecf5ff;overflow-wrap:anywhere;padding:9px 12px;background:#071d32;border-radius:9px;margin:9px 0}
+.serial-helper{color:#b8cfdf;font-size:12px}
+</style></head><body><main class="wrap">
+<header><span class="logo">◉</span><div><h1>OptikTrack Mobile</h1><div class="sub">Estação de recebimento · Piloto 1988 · v0.9.7</div></div></header>
+<section class="card"><div class="bar"><strong>Estação de recebimento</strong><span id="stationIndicator" class="pill">Verificando estação…</span></div><p class="fine" id="authStatus">Preparando sessão de recebimento.</p>
+<div id="stationHelp" class="notice hidden" role="status"><span id="stationHelpText">Estação ainda não ativada.</span><p class="fine">O administrador ativa este navegador uma única vez. Abra sempre o leitor pelo mesmo navegador e evite navegação anônima.</p><a id="stationActivateLink" href="./ativar.html" style="color:#7ce8f3;font-weight:750">Ativar este aparelho</a> <button type="button" id="stationRetry" class="alt" style="margin-left:8px;padding:8px">Verificar novamente</button></div></section>
+<section class="card"><h2>1. Ler códigos dos romaneios</h2><div class="camera"><video id="video" muted autoplay playsinline></video><div id="scanFeedback" class="scan-feedback" role="status" aria-live="off"><span id="scanFeedbackIcon" class="scan-feedback-icon">✓</span><div><div id="scanFeedbackTitle" class="scan-feedback-main">Código identificado</div><div id="scanFeedbackSub" class="scan-feedback-sub"></div></div></div><div class="guide"></div><div class="camera-caption">Aponte para o código inferior do pedido</div></div>
+<div id="scanSummary" class="scan-summary" role="status" aria-live="polite" aria-atomic="true"><div id="scanSummaryTitle" class="scan-summary-title">Aguardando primeiro código</div><div id="scanSummaryDetail" class="scan-summary-detail">Escaneie o código inferior do romaneio.</div></div>
+<div class="live"><span id="light" class="dot"></span><span id="status">Pronto para ativar a câmera.</span></div>
+<div class="buttons"><button id="start" type="button">Iniciar leitura</button><button id="stop" class="alt" disabled type="button">Parar câmera</button></div>
+<div id="zoomRow" class="settings hidden"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="3" step="0.1" value="1"><span id="zoomLabel" class="pill">1×</span></div>
+<div class="tools"><button id="torch" class="alt hidden" type="button">Ligar lanterna</button><button id="mode" class="alt" type="button">Leitura: contínua</button></div><p class="fine" id="engine">Motor de leitura pronto.</p></section>
+<section class="card serial-card" id="otSerialCard">
+ <div class="bar"><h2 style="margin:0">Leitor USB / RS232</h2><span class="pill" id="serialIndicator">Desconectado</span></div>
+ <p class="fine">No Chrome do computador: conecte o Honeywell pela porta COM. A câmera do celular continua disponível acima.</p>
+ <div class="buttons"><button id="serialConnect" type="button">Conectar leitor USB</button><button id="serialDisconnect" type="button" class="alt" disabled>Desconectar</button></div>
+ <div id="serialStatus" class="serial-status" aria-live="polite">Aguardando conexão. Feche o PuTTY antes de conectar.</div>
+ <div class="serial-raw" id="serialLast">Nenhum código recebido</div>
+ <div class="serial-helper">ZEISS e HAYTEK: formatos confirmados são interpretados automaticamente. Outros ficam na lista de conferência, sem baixa.</div>
+<div class="notice" style="margin-top:12px"><strong>Leituras a identificar: <span id="serialUnknownCount">0</span></strong><div id="serialUnknownList" class="fine">Nenhuma leitura pendente.</div></div>
+</section>
+<section class="card"><h2>2. Último código reconhecido</h2><div class="big" id="last">—</div><div id="lastRaw">Nenhuma leitura ainda.</div><p class="fine">Consulta automática, sem digitar a OS.</p></section>
+<section class="card"><div class="sticky"><h2>3. Pedidos identificados</h2><div id="stats" class="fine">Nenhum pedido na fila.</div><div id="lookupInfo" class="fine" aria-live="polite">Aguardando leitura.</div></div><div id="queue" aria-live="polite">Nenhuma leitura ainda.</div><div class="buttons"><button id="refreshList" class="alt" type="button">Reconsultar fila</button><button id="clear" class="alt" type="button">Limpar fila</button></div></section>
+<section class="card" id="receiving"><h2>4. Confirmar recebimentos</h2><div class="notice good">Piloto conectado apenas à cópia de testes da loja 1988.</div><p class="fine">Confira as OS correspondentes aos romaneios físicos antes de confirmar.</p><div id="writeInfo" class="fine" aria-live="polite">Nenhuma baixa realizada nesta sessão.</div><div class="buttons"><button id="receiveBatch" type="button" disabled>Confirmar baixas válidas</button></div></section>
+<section class="card"><h2>Histórico desta sessão</h2><div class="sub" id="count">0 códigos únicos</div><div id="history" class="fine">Escaneie o primeiro romaneio.</div></section>
+</main><script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script><script src="bridge-config.js"></script><script>'use strict';
+
+const $=id=>document.getElementById(id);
+let controls=null,stream=null,track=null,reader=null,detector=null,active=false,nativeTimer=null,scanBusy=false,session=0,continuous=true,torchOn=false;
+let lastSeen='',lastSeenAt=0,latestScanCode='',feedbackTimer=null,audioContext=null;
+const history=[];
+const digits=s=>String(s??'').replace(/\D/g,'');
+const normalized=s=>digits(s).replace(/^0+/,'');
+// Mesma interpretação para câmera e Honeywell. Nunca remove hífens HAYTEK.
+function otInterpretarCodigo(raw){
+  const original=String(raw??'').trim().toUpperCase();
+  if(/^\d{6,12}$/.test(original))return {original,pedido:original.replace(/^0+(?=\d)/,''),lab:''};
+  const zeiss=/^M0{2,}([1-9]\d{5,11})$/.exec(original);
+  if(zeiss)return {original,pedido:zeiss[1],lab:'ZEISS'};
+  const haytek=/^M?SP\d{4}-(\d{6}-\d{1,5})$/.exec(original);
+  if(haytek)return {original,pedido:haytek[1],lab:'HAYTEK'};
+  // Identificador digitado/impresso, não prova fornecedor por si só; servidor confere.
+  if(/^\d{6}-\d{1,5}$/.test(original))return {original,pedido:original,lab:'HAYTEK'};
+  return {original,pedido:'',lab:''};
 }
 
-// Alternativa segura para projeto Apps Script INDEPENDENTE (sem interferir no doGet antigo).
-// Cole o ID da CÓPIA somente aqui no código do projeto servidor, nunca no GitHub.
-function otConfigurarPlanilhaPorId() {
-  const ID_DA_COPIA = '1iGYpMBn8vAxw4wSABKfq6JhEbwOfVmPe4Zy8qR-ubmU';
-  if(!/^[a-zA-Z0-9_-]{25,}$/.test(ID_DA_COPIA))throw new Error('Preencha o ID da CÓPIA da planilha.');
-  const sh=SpreadsheetApp.openById(ID_DA_COPIA);
-  if(!OT_TEST.test(sh.getName()))throw new Error('Título da planilha não indica CÓPIA/TESTE/PILOTO.');
-  PropertiesService.getScriptProperties().setProperty(OT_SHEET_KEY,sh.getId());
-  console.log('Cópia de testes vinculada.');
+const errMsg=e=>e?.message||String(e);
+function status(msg,isError=false){$('status').textContent=msg;$('status').className=isError?'error':'';}
+function beep(kind){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;if(!audioContext)audioContext=new AudioCtx();if(audioContext.state==='suspended'){audioContext.resume().catch(()=>{});if(audioContext.state!=='running')return;}const ctx=audioContext,t=ctx.currentTime;const tones=kind==='good'?[[880,0,.075],[1175,.1,.1]]:kind==='bad'?[[310,0,.16]]:kind==='warn'?[[540,0,.1]]:[[670,0,.06]];for(const [freq,offset,len] of tones){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.0001,t+offset);gain.gain.exponentialRampToValueAtTime(.085,t+offset+.014);gain.gain.exponentialRampToValueAtTime(.0001,t+offset+len);osc.connect(gain);gain.connect(ctx.destination);osc.start(t+offset);osc.stop(t+offset+len+.025)}}catch(_){}}
+function feedback(kind,title,detail,withSound=false){const box=$('scanFeedback'),summary=$('scanSummary');if(feedbackTimer)clearTimeout(feedbackTimer);box.className='scan-feedback show '+kind;$('scanFeedbackIcon').textContent=({good:'✓',wait:'…',warn:'!',bad:'×'})[kind]||'✓';$('scanFeedbackTitle').textContent=title;$('scanFeedbackSub').textContent=detail;summary.className='scan-summary '+kind;$('scanSummaryTitle').textContent=title;$('scanSummaryDetail').textContent=detail;if(withSound){beep(kind);if(navigator.vibrate)try{navigator.vibrate(kind==='good'?80:kind==='bad'?[90,55,90]:45)}catch(_){}}feedbackTimer=setTimeout(()=>box.classList.remove('show'),kind==='good'?1700:kind==='bad'?2100:900)}
+function present(code){
+ const item=otInterpretarCodigo(code);
+ $('last').textContent=item.pedido||'—';
+ $('lastRaw').textContent=item.original?'Código original: '+item.original:'Nenhuma leitura ainda.';
+ if(item.pedido){if(item.lab)serialExpectedLab.set(item.pedido,item.lab);enqueueScan(item.pedido);}
+ return item.pedido;
 }
+function draw(){ $('count').textContent=history.length+' código(s) único(s)'; $('history').replaceChildren(); if(!history.length){$('history').textContent='Escaneie o primeiro romaneio.';return;} for(const item of history){const d=document.createElement('div');d.className='log';const a=document.createElement('span');a.textContent=item.code;const b=document.createElement('small');b.textContent=item.time;d.append(a,b);$('history').append(d);} }
+function gotCode(value){
+ const parsed=otInterpretarCodigo(value),raw=parsed.original,n=parsed.pedido;
+ if(!raw)return;
+ const now=Date.now();
+ if(raw===lastSeen&&now-lastSeenAt<1200)return;
+ lastSeen=raw;lastSeenAt=now;
+ if(!n){
+   if(typeof window.otRegistrarDesconhecido==='function')window.otRegistrarDesconhecido(raw);
+   feedback('warn','CÓDIGO A IDENTIFICAR',raw+' • não enviado para baixa.',false);
+   status('Leitura não reconhecida: '+raw);
+   return;
+ }
+ latestScanCode=n;present(raw);
+ if(!history.some(x=>x.code===n)){history.unshift({code:n,time:new Date().toLocaleTimeString('pt-BR')});draw();}
+ const known=queued.get(n);
+ if(known?.state==='ready')feedback('warn','JÁ NA FILA','Pedido '+n+' já foi identificado.',false);
+ else if(known?.state==='received')feedback('warn','JÁ RECEBIDO','Pedido '+n+' não precisa de nova baixa.',false);
+ else if(['missing','blocked','error'].includes(known?.state))feedback('bad','VERIFICAR PEDIDO','Pedido '+n+' tem uma pendência.',false);
+ else feedback('wait','✓ CÓDIGO LIDO','Pedido '+n+' • buscando na planilha…',false);
+ status('Lido: '+n+' ✓ • pronto para o próximo');
+ if(navigator.vibrate)try{navigator.vibrate(45)}catch(_){}
+ if(!continuous)stop();
+}
+function stop(){session++;active=false;scanBusy=false;if(nativeTimer){clearTimeout(nativeTimer);nativeTimer=null;}if(controls){try{controls.stop()}catch(_){}controls=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}const v=$('video');if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;}track=null;detector=null;reader=null;$('start').disabled=false;$('stop').disabled=true;$('light').classList.remove('on');$('zoomRow').classList.add('hidden');$('torch').classList.add('hidden');torchOn=false;}
+function showFeatures(){track=$('video').srcObject?.getVideoTracks()[0]||null;if(!track)return;let caps={};try{caps=track.getCapabilities?.()||{}}catch(_){}const z=caps.zoom;if(z&&Number.isFinite(z.min)&&Number.isFinite(z.max)&&z.max>z.min){const input=$('zoom');input.min=String(z.min);input.max=String(z.max);input.step=String(z.step||0.1);const current=track.getSettings?.().zoom||z.min;input.value=String(current);$('zoomLabel').textContent=Number(current).toFixed(1)+'×';$('zoomRow').classList.remove('hidden');}if(caps.torch===true){$('torch').classList.remove('hidden');}}
+async function selectDetector(){if(!('BarcodeDetector' in window))return null;try{const formats=await BarcodeDetector.getSupportedFormats();const supported=['code_128','code_39','ean_13','ean_8','itf','codabar'].filter(f=>formats.includes(f));if(!supported.length)return null;return new BarcodeDetector({formats:supported});}catch(_){return null;}}
+async function nativeLoop(token){if(!active||token!==session||!detector)return;if(!scanBusy&&$('video').readyState>=2){scanBusy=true;try{const items=await detector.detect($('video'));if(token===session&&items?.length){const match=items.find(x=>otInterpretarCodigo(x.rawValue).pedido);if(match)gotCode(match.rawValue);}}catch(e){if(token===session){status('Leitor nativo indisponível. Reinicie para testar outro modo.',true);stop();return;}}finally{scanBusy=false;}}if(active&&token===session)nativeTimer=setTimeout(()=>nativeLoop(token),40);}
+async function start(){if(active)return;if(!window.isSecureContext){status('Acesso à câmera exige HTTPS.',true);return;}if(!navigator.mediaDevices?.getUserMedia){status('Este navegador não permite acesso à câmera.',true);return;}$('start').disabled=true;status('Abrindo câmera traseira…');const token=++session;try{detector=await selectDetector();if(token!==session)return;if(detector){stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}});if(token!==session){stream.getTracks().forEach(t=>t.stop());return;}$('video').srcObject=stream;await $('video').play();active=true;track=stream.getVideoTracks()[0];showFeatures();$('engine').textContent='Motor: detector nativo do navegador • leitura contínua';$('stop').disabled=false;$('light').classList.add('on');status('Aponte para o código do pedido no romaneio.');nativeLoop(token);
+}else{if(!window.ZXingBrowser)throw new Error('Biblioteca ZXing não carregou; verifique a internet.');reader=new ZXingBrowser.BrowserMultiFormatReader(undefined,{delayBetweenScanAttempts:80,delayBetweenScanSuccess:100});$('engine').textContent='Motor: ZXing • modo rápido (720p) • leitura contínua';active=true;controls=await reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}}},$('video'),result=>{if(result&&token===session)gotCode(result.getText());});if(token!==session){controls?.stop();return;}showFeatures();$('stop').disabled=false;$('light').classList.add('on');status('Aponte para o código do pedido no romaneio.');}
+}catch(e){if(token===session){stop();status('Erro ao abrir câmera: '+errMsg(e),true);}}}
+$('start').addEventListener('click',()=>{try{const A=window.AudioContext||window.webkitAudioContext;if(A){audioContext=audioContext||new A();audioContext.resume().catch(()=>{})}}catch(_){}start()});
+$('stop').addEventListener('click',()=>{stop();status('Câmera desligada.');});
+$('mode').addEventListener('click',()=>{continuous=!continuous;$('mode').textContent=continuous?'Leitura: contínua':'Leitura: única';});
+$('clear').addEventListener('click',()=>{history.length=0;lastSeen='';draw();clearQueue();});
 
-// Executar uma vez NO EDITOR, na conta administradora da cópia de teste.
-function otConfigurarPlanilhaPiloto_() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet();
-  if (!sh) throw new Error('Crie este projeto pelo menu Extensões > Apps Script da CÓPIA da planilha.');
-  if (!OT_TEST.test(sh.getName())) throw new Error('A planilha deve ter TESTE/COPIA/PILOTO no título.');
-  PropertiesService.getScriptProperties().setProperty(OT_SHEET_KEY, sh.getId());
-  console.log('Piloto vinculado à cópia de teste (ID oculto).');
-}
+$('zoom').addEventListener('input',async e=>{if(!track)return;const val=Number(e.target.value);$('zoomLabel').textContent=val.toFixed(1)+'×';try{await track.applyConstraints({advanced:[{zoom:val}]});}catch(_){status('Zoom não disponível nesta câmera.',true);}});
+$('torch').addEventListener('click',async()=>{if(!track)return;try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});$('torch').textContent=torchOn?'Desligar lanterna':'Ligar lanterna';}catch(_){torchOn=false;status('Lanterna não suportada neste navegador.',true);}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){stop();status('Câmera pausada ao sair da página.');}});
+window.addEventListener('pagehide',stop);
+draw();
 
-// Executar no editor pelo administrador. Copiar o código exibido no log para a URL ?setup=1.
-function otGerarCodigoAtivacao() {
-  const id = PropertiesService.getScriptProperties().getProperty(OT_SHEET_KEY);
-  if (!id) throw new Error('Execute otConfigurarPlanilhaPiloto_ primeiro.');
-  const code = otRandomToken_();
-  PropertiesService.getScriptProperties().setProperty(OT_ENROLL_KEY,
-    JSON.stringify({hash: otHash_(code), expires: Date.now() + 15*60*1000}));
-  console.log('Código de ativação válido por 15 minutos (uso único): ' + code);
-}
 
-// Opcional: executar para invalidar todas as estações imediatamente.
-function otRevogarTodasEstacoes_() {
-  PropertiesService.getScriptProperties().deleteProperty(OT_STATIONS_KEY);
-  PropertiesService.getScriptProperties().deleteProperty(OT_ENROLL_KEY);
-  console.log('Todas as estações foram revogadas.');
-}
 
-function otRandomToken_() {
-  // Combinação de vários UUIDs, gerados no servidor. O token não fica no código-fonte.
-  return [1,2,3].map(()=>Utilities.getUuid().replace(/-/g,'')).join('');
+
+const TOKEN_KEY='ot_station_v09';let stationToken='',stationActive=false,writing=false,queueBusy=false,serial=0;
+const pendingCodes=[],queued=new Map();
+// Rastreia a origem da leitura para impedir que um código ZEISS seja aplicado a outro laboratório.
+const serialExpectedLab=new Map();
+function appStatus(s,error=false){$('authStatus').textContent=s;$('authStatus').className=error?'error':'fine';$('stationIndicator').textContent=error?'Indisponível':stationActive?'Loja 1988 · Ativa':'Verificando…';$('stationIndicator').className='pill '+(stationActive?'good':'bad');$('stationHelp').classList.toggle('hidden',!error);$('stationHelpText').textContent=s;}
+let bridgeReady=false,bridgePort=null,bridgeIndex=0,bridgeNonce='';const bridgePending=new Map();
+function trustedBridgeOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'))}catch(_){return false}}
+function rpc(name,...args){return new Promise((resolve,reject)=>{
+ if(!bridgeReady||!bridgePort){reject(new Error('A ponte com o servidor não está conectada.'));return}
+ const id=String(++bridgeIndex)+'_'+Date.now();const timer=setTimeout(()=>{bridgePending.delete(id);reject(new Error('Servidor não respondeu. Confira a internet antes de tentar novamente.'))},45000);
+ bridgePending.set(id,{resolve,reject,timer});bridgePort.postMessage({type:'ot_req',id,method:name,args});
+})}
+window.addEventListener('message',event=>{
+ if(event.data?.type!=='ot_ready'||event.data?.nonce!==bridgeNonce||!trustedBridgeOrigin(event.origin)||!event.ports?.[0]||bridgeReady)return;
+ bridgePort=event.ports[0];bridgePort.onmessage=e=>{const msg=e.data;if(msg?.type!=='ot_result')return;const pending=bridgePending.get(msg.id);if(!pending)return;clearTimeout(pending.timer);bridgePending.delete(msg.id);msg.ok?pending.resolve(msg.data):pending.reject(new Error(msg.error||'Falha no servidor'))};bridgePort.start();
+ bridgeReady=true;initialize();
+});
+function connectBridge(){const url=window.OT_BRIDGE_URL||'';
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[-_A-Za-z0-9]+\/exec(?:\?.*)?$/.test(url)){
+   appStatus('Backend ainda não configurado pelo administrador. Instalação incompleta.',true);return;
+ }
+ bridgeNonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');
+ const frame=document.createElement('iframe');frame.id='otBridge';frame.setAttribute('title','Conexão protegida com servidor');frame.style.display='none';frame.src=url+(url.includes('?')?'&':'?')+'nonce='+bridgeNonce;document.body.append(frame);
+ setTimeout(()=>{if(!bridgeReady)appStatus('Não foi possível conectar à estação. Confirme a publicação do Apps Script e o acesso do iframe.',true)},15000);
 }
-function otHash_(value) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
-    .map(v => ('0'+(v&255).toString(16)).slice(-2)).join('');
+function updateQueue(){const root=$('queue');root.replaceChildren();let good=0,issues=0;
+ for(const [code,item] of queued){const d=document.createElement('div');d.className='queue-item';const head=document.createElement('div');head.className='queue-head';const a=document.createElement('strong');a.textContent='Pedido '+code;const flag=document.createElement('span');flag.className='pill '+(item.state==='ready'?'good':item.state==='missing'||item.state==='blocked'?'bad':'');flag.textContent=item.label||'Consultando';head.append(a,flag);d.append(head);
+ if(item.os){const p=document.createElement('div');p.className='fine';p.textContent='OS '+item.os+' • '+item.month+' • '+item.lab;d.append(p)}if(item.detail){const p=document.createElement('div');p.className='fine';p.textContent=item.detail;d.append(p)}root.append(d);if(item.state==='ready')good++;else if(item.state==='blocked'||item.state==='missing'||item.state==='error')issues++;
+ }if(!queued.size)root.textContent='Nenhum pedido escaneado nesta sessão.';
+ $('stats').textContent=queued.size+' pedido(s) • '+good+' aguardando baixa • '+issues+' alerta(s)';$('receiveBatch').disabled=!stationActive||writing||queueBusy||good===0;
 }
-function otLock_(fn) {
-  const lock=LockService.getScriptLock();
-  if(!lock.tryLock(20000))throw new Error('Servidor ocupado. Tente novamente.');
-  try{return fn()}finally{lock.releaseLock()}
-}
-function otStore_() { return PropertiesService.getScriptProperties(); }
-function otList_() { try{return JSON.parse(otStore_().getProperty(OT_STATIONS_KEY)||'{}')}catch(e){return {}} }
-function otConfiguredSheet_() {
-  const id=otStore_().getProperty(OT_SHEET_KEY);
-  if(!id)throw new Error('Planilha ainda não configurada pelo administrador.');
-  const sh=SpreadsheetApp.openById(id);
-  if(!OT_TEST.test(sh.getName()))throw new Error('Gravação bloqueada: destino não é cópia de teste.');
-  return sh;
-}
-function otAuth_(token) {
-  if (typeof token!=='string'||token.length<70||token.length>150)throw new Error('Estação não autorizada.');
-  const hash=otHash_(token),list=otList_(),station=list[hash];
-  if(!station||station.disabled)throw new Error('Estação não autorizada ou revogada.');
-  return {id:station.id,label:station.label};
-}
-function otValidCode_(code){return typeof code==='string' && (/^[1-9]\d{5,11}$/.test(code)||/^\d{6}-\d{1,5}$/.test(code));}
-function otCleanCode_(code){
-  const raw=String(code??'').trim().toUpperCase();
-  if(/^\d{6,12}$/.test(raw))return raw.replace(/^0+(?=\d)/,'');
-  return raw; // Preservar o hífen HAYTEK e todos os seus dígitos.
-}
-function otTipoPedido_(code){return /^\d{6}-\d{1,5}$/.test(code)?'HAYTEK':'NUMERICO';}
-function otText_(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()}
-function otSupplier_(lab,lens,code){
-  const normal=otText_(lab+' '+lens);
-  if(otTipoPedido_(code)==='HAYTEK')return /\bHAYTEK\b/.test(otText_(lab));
-  // Não habilitar baixas numéricas HAYTEK sem confirmar outro padrão.
-  return /\b(ZEISS|RIACHUELO)\b/.test(normal);
-}
-function otMonthSheets_(sh){return sh.getSheets().filter(s=>OT_MONTHS.test(s.getName()))}
-function otValidateColumns_(tab){const h=tab.getRange(1,1,1,10).getDisplayValues()[0];if(otText_(h[3])!=='OS'||otText_(h[7])!=='NUM. PED.'||otText_(h[9])!=='DATA RECEB.')throw new Error('Cabeçalhos divergentes em '+tab.getName())}
-function otFind_(sh,code) {
-  const results=[];
-  for(const tab of otMonthSheets_(sh)){
-    otValidateColumns_(tab);
-    const last=tab.getLastRow();if(last<2)continue;
-    const data=tab.getRange(2,4,last-1,7).getDisplayValues(); // D:J
-    for(let i=0;i<data.length;i++){
-      const row=data[i],pedido=otCleanCode_(row[4]); // H em D:J
-      if(pedido===code)results.push({tab,row:i+2,os:row[0],lens:row[2],lab:row[5],received:row[6]});
+function enqueueScan(number){const code=String(number??'').trim().toUpperCase();if(!(/^[1-9]\d{5,11}$/.test(code)||/^\d{6}-\d{1,5}$/.test(code))||queued.has(code)||writing)return;queued.set(code,{state:'pending',label:'Consultando…'});pendingCodes.push(code);updateQueue();drainQueue()}
+function clearQueue(){if(writing)return;serialExpectedLab.clear();if(typeof window.otClearUnknownSerial==='function')window.otClearUnknownSerial();latestScanCode='';feedback('wait','Fila limpa','Pronto para a próxima leitura.');serial++;pendingCodes.length=0;queued.clear();updateQueue();$('lookupInfo').textContent='Fila limpa.'}
+async function drainQueue(){if(queueBusy||!stationActive)return;queueBusy=true;const epoch=serial;
+ try{while(pendingCodes.length&&epoch===serial){const code=pendingCodes.shift();if(!queued.has(code))continue;try{const item=await rpc('otConsultar',stationToken,code);if(epoch!==serial)break;
+    const expectedLab=serialExpectedLab.get(code);
+    if(expectedLab && (item.state==='ready'||item.state==='received') && !String(item.lab||'').toUpperCase().includes(expectedLab)){
+      item.state='blocked';item.detail='O código foi identificado como '+expectedLab+', mas a ficha encontrada pertence a '+(item.lab||'outro laboratório')+'. Não realizar baixa.';
     }
-  }
-  return results;
+    queued.set(code,{...item,label:({ready:'Aguardando baixa',received:'Já recebido',missing:'Não localizado',blocked:'Bloqueado'})[item.state]||item.state});if(latestScanCode===code){if(item.state==='ready')feedback('good','✓ PEDIDO LOCALIZADO','OS '+(item.os||'—')+' • pedido '+code+' adicionado à fila.',true);else if(item.state==='received')feedback('warn','JÁ RECEBIDO','Pedido '+code+' já consta como recebido.',true);else feedback('bad',item.state==='missing'?'PEDIDO NÃO ENCONTRADO':'PEDIDO BLOQUEADO','Pedido '+code+' • confira o romaneio.',true)}$('lookupInfo').textContent='Consulta realizada. Confira a fila.'}catch(e){queued.set(code,{state:'error',label:'Erro',detail:e.message});if(latestScanCode===code)feedback('bad','FALHA NA CONSULTA','Pedido '+code+' • tente reconsultar.',true);$('lookupInfo').textContent=e.message;}updateQueue()}}
+ finally{queueBusy=false;updateQueue();if(pendingCodes.length&&stationActive&&epoch===serial)drainQueue()}}
+async function initialize(){
+ stationActive=false;
+ try{stationToken=localStorage.getItem(TOKEN_KEY)||''}catch(e){stationToken='';appStatus('O navegador bloqueou o armazenamento. Use uma aba comum, não anônima, e permita dados deste site.',true);updateQueue();return;}
+ if(!stationToken){appStatus('Este navegador ainda não foi ativado. Peça ao administrador para ativar uma vez.',true);updateQueue();return;}
+ appStatus('Validando estação salva…');
+ try{const s=await rpc('otEstacao',stationToken);stationActive=true;appStatus('Pronto para receber lentes • '+s.station);drainQueue()}
+ catch(e){stationActive=false;const m=errMsg(e);const auth=/não autorizad|revogad|inválid|invalid|unauthoriz/i.test(m);appStatus(auth?'Esta estação foi revogada ou não é válida. Solicite nova ativação.':'Não foi possível validar a estação agora. Verifique sua conexão e tente novamente. Detalhe: '+m,true)}
+ updateQueue();
 }
-function otStatus_(rec,code){
-  if(!/^[0-9]+[A-Z]*$/i.test(String(rec.os).trim()))return {state:'blocked',detail:'OS inválida.'};
-  if(!otSupplier_(rec.lab,rec.lens,code))return {state:'blocked',detail:'Fornecedor incompatível com o formato do pedido.'};
-  if(rec.received)return {state:'received',detail:'Recebimento já registrado.'};
-  return {state:'ready',detail:'Pedido localizado; confira a OS antes da baixa.'};
-}
+$('refreshList').addEventListener('click',()=>{if(writing)return;serial++;pendingCodes.length=0;for(const code of queued.keys()){queued.set(code,{state:'pending',label:'Consultando…'});pendingCodes.push(code)}updateQueue();drainQueue()});
+$('receiveBatch').addEventListener('click',async()=>{if(writing||queueBusy||!stationActive)return;const codes=[...queued].filter(([k,v])=>v.state==='ready').map(([k])=>k);if(!codes.length)return;
+ if(!confirm('Confirmar a baixa de '+codes.length+' pedido(s) fisicamente conferido(s)?'))return;
+ writing=true;updateQueue();$('writeInfo').textContent='Registrando recebimentos no servidor…';
+ try{const res=await rpc('otBaixarLote',stationToken,codes);let count=0;for(const r of res.results){if(r.result==='RECEBIDO')count++;queued.set(r.code,{state:r.result==='RECEBIDO'||r.result==='JÁ RECEBIDO'?'received':'blocked',label:r.result,os:r.os,month:r.month,detail:''})} $('writeInfo').textContent=count+' pedido(s) recebidos • '+res.completedAt+' • Detalhes na fila.';feedback(count?'good':'warn',count?'BAIXA CONFIRMADA':'SEM NOVAS BAIXAS',count+' pedido(s) gravado(s) na planilha.',true)}
+ catch(e){$('writeInfo').textContent='Falha na confirmação: '+e.message+' — confira a planilha antes de tentar de novo.';feedback('bad','BAIXA NÃO CONFIRMADA','Confira a planilha antes de tentar novamente.',true)}
+ finally{writing=false;updateQueue()}
+});
+$('stationRetry').addEventListener('click',()=>{if(bridgeReady)initialize();else location.reload()});
+updateQueue();connectBridge();
 
-// Apenas a URL da tela de ativação permite informar o código de provisionamento.
-function otAtivarEstacao(code,label){
-  return otLock_(()=>{
-    const p=otStore_();const enroll=JSON.parse(p.getProperty(OT_ENROLL_KEY)||'null');
-    // Nunca devolver o código, a planilha ou detalhes da configuração.
-    if(!enroll||Date.now()>enroll.expires||typeof code!=='string'||otHash_(code)!==enroll.hash)
-      throw new Error('Código de ativação inválido ou expirado.');
-    const sh=otConfiguredSheet_();
-    if(!sh)throw new Error('Estação indisponível.');
-    const token=otRandomToken_(),hash=otHash_(token),list=otList_();
-    const id=Utilities.getUuid();
-    list[hash]={id,label:String(label||'Estação').slice(0,50),createdAt:new Date().toISOString()};
-    p.setProperty(OT_STATIONS_KEY,JSON.stringify(list));
-    p.deleteProperty(OT_ENROLL_KEY);
-    return {token,label:list[hash].label};
-  });
-}
-function otEstacao(token){const station=otAuth_(token),sh=otConfiguredSheet_();return {station:station.label,store:'1988',test:true,title:'Cópia de testes',serverTime:new Date().toISOString()}}
-function otConsultar(token,code){
-  otAuth_(token);const sh=otConfiguredSheet_();const n=otCleanCode_(code);
-  if(!otValidCode_(n))throw new Error('Código inválido: informe o pedido numérico ou HAYTEK no formato 231126-156.');
-  const matches=otFind_(sh,n);
-  if(!matches.length)return {code:n,state:'missing',detail:'Pedido não encontrado nas abas mensais.'};
-  if(matches.length>1)return {code:n,state:'blocked',detail:'Número de pedido duplicado em '+matches.length+' linhas.'};
-  const r=matches[0],s=otStatus_(r,n);
-  return {code:n,state:s.state,detail:s.detail,os:String(r.os),month:r.tab.getName(),lab:String(r.lab),received:String(r.received||'')};
-}
-function otLog_(sh,rows) {
-  let tab=sh.getSheetByName(OT_LOG);
-  if(!tab){tab=sh.insertSheet(OT_LOG);tab.appendRow(['DATA/HORA','ESTAÇÃO','EVENTO','PEDIDO','OS','ABA','RESULTADO'])}
-  if(rows.length){tab.getRange(tab.getLastRow()+1,1,rows.length,7).setValues(rows);tab.getRange(2,1,tab.getLastRow()-1,1).setNumberFormat('dd/MM/yyyy HH:mm:ss')}
-}
-function otBaixarLote(token,codes){
-  return otLock_(()=>{
-    const station=otAuth_(token),sh=otConfiguredSheet_();
-    if(!Array.isArray(codes)||!codes.length||codes.length>60)throw new Error('Lote inválido (máximo 60 pedidos).');
-    const unique=[...new Set(codes.map(otCleanCode_))];
-    if(unique.some(c=>!otValidCode_(c)))throw new Error('Há códigos inválidos no lote.');
-    const now=new Date(),timezone=sh.getSpreadsheetTimeZone()||'America/Sao_Paulo';
-    const day=Utilities.formatDate(now,timezone,'dd/MM/yyyy');
-    const results=[],audit=[];
-    for(const code of unique){
-      const matches=otFind_(sh,code);
-      let outcome,os='',month='';
-      if(matches.length!==1){outcome=matches.length?'DUPLICADO':'NÃO LOCALIZADO'}
-      else{
-        const rec=matches[0];os=String(rec.os);month=rec.tab.getName();
-        const status=otStatus_(rec,code);
-        if(status.state==='ready'){
-          // Revalida sob LockService e grava apenas J na linha correta.
-          const cell=rec.tab.getRange(rec.row,10);
-          if(cell.getValue())outcome='JÁ RECEBIDO';
-          
-else {
-  // Registra o recebimento
-  cell.setValue(now);
-  cell.setNumberFormat('dd/MM/yyyy');
-
-  // Atualiza a cor da montagem (coluna K).
-  // Se ainda não estiver PRONTO, remove o verde.
-  const pronto = String(
-    rec.tab.getRange(rec.row, 14).getDisplayValue()
-  ).trim().toUpperCase();
-
-  if (pronto !== 'S') {
-    rec.tab.getRange(rec.row, 11)
-      .setBackground('#FFFFFF');
-  }
-
-  outcome = 'RECEBIDO';
-}
-
-        }else outcome=status.state==='received'?'JÁ RECEBIDO':'BLOQUEADO';
-      }
-      results.push({code,result:outcome,os,month});
-      
-      audit.push([
-        now,
-        `${station.label} | ${station.id}`,
-        'RECEBIMENTO',
-        code,
-        os,
-        month,
-        outcome
-  ]);
-
-    }
-    otLog_(sh,audit);
-    SpreadsheetApp.flush();
-    return {results,completedAt:Utilities.formatDate(now,timezone,'dd/MM/yyyy HH:mm:ss')};
-  });
-}
-
-// Teste local sem escrita: valida formatos e isolamento entre fornecedores.
-function otTestarFormatosHaytek() {
- const casos=[
-   ['4606789','4606789',true],['0004606789','4606789',true],
-   ['231126-156','231126-156',true],['SP0594-231126-156','SP0594-231126-156',false],
-   ['594231126156','594231126156',true]
- ];
- casos.forEach(([raw,esperado,valid])=>{
-   const n=otCleanCode_(raw);
-   if(n!==esperado||otValidCode_(n)!==valid)throw new Error('Formato inesperado: '+raw);
+// OptikTrack v0.9.7 — fonte de leitura serial opcional (Web Serial)
+// Não altera autenticação, consultas, fila ou baixa em lote.
+(function(){
+ 'use strict';
+ const connect=$('serialConnect'),disconnect=$('serialDisconnect'),label=$('serialIndicator'),info=$('serialStatus'),last=$('serialLast');
+ if(!connect||!disconnect)return;
+ let port=null,readerSerial=null,reading=false,buffer='',loopPromise=null;
+ const unknown=new Map();
+ const unknownCount=$('serialUnknownCount'),unknownList=$('serialUnknownList');
+ function paintUnknown(){unknownCount.textContent=String(unknown.size);unknownList.replaceChildren();if(!unknown.size){unknownList.textContent='Nenhuma leitura pendente.';return;}for(const [raw,entry] of unknown){const row=document.createElement('div');row.style.padding='5px 0';row.textContent=raw+' · '+entry.time+(entry.count>1?' · '+entry.count+' leituras':'');unknownList.append(row);}}
+ window.otClearUnknownSerial=()=>{unknown.clear();paintUnknown()};
+ const supported=!!(navigator.serial&&window.isSecureContext);
+ const say=(message)=>{info.textContent=message;};
+ const setState=(on)=>{label.textContent=on?'Conectado':'Desconectado';connect.disabled=on;disconnect.disabled=!on;};
+ if(!supported){connect.disabled=true;say('Leitura USB disponível no Chrome ou Edge para computador, em HTTPS. No celular, use a câmera.');return;}
+ function registerUnknown(code){
+    const previous=unknown.get(code)||{count:0,time:new Date().toLocaleTimeString('pt-BR')};
+    previous.count++;unknown.set(code,previous);paintUnknown();
+ }
+ window.otRegistrarDesconhecido=registerUnknown;
+ function consume(raw){
+   const code=String(raw||'').trim().replace(/[\u0000-\u001f]/g,'');
+   if(!code)return;
+   last.textContent='Código recebido: '+code;
+   const parsed=otInterpretarCodigo(code);
+   if(parsed.pedido){
+     gotCode(code);
+     say((parsed.lab?parsed.lab+': ':'')+code+' → pedido '+parsed.pedido+'. Consulta enviada; confira a OS na fila.');
+   }else{
+     registerUnknown(code);
+     feedback('warn','CÓDIGO A IDENTIFICAR',code+' • leitura guardada para conferência.',true);
+     say('Formato ainda não identificado. Código guardado para conferência; nenhuma baixa será feita.');
+   }
+ }
+ function chunks(text){
+   buffer+=text;
+   if(buffer.length>2000){buffer='';say('Leitura muito longa descartada; confira a configuração serial.');return;}
+   const lines=buffer.split(/\r\n|\n|\r/);
+   buffer=lines.pop()||'';
+   for(const line of lines)consume(line);
+ }
+ async function readLoop(p){
+   const decoder=new TextDecoder();
+   try{
+     while(reading&&p.readable){
+       readerSerial=p.readable.getReader();
+       try{
+         for(;;){
+           const {value,done}=await readerSerial.read();
+           if(done||!reading)break;
+           if(value)chunks(decoder.decode(value,{stream:true}));
+         }
+       }finally{try{readerSerial.releaseLock()}catch(_){}readerSerial=null;}
+       break;
+     }
+   }catch(e){if(reading)say('Falha de leitura serial: '+(e?.message||e));}
+   finally{
+     if(reading){reading=false;try{await p.close()}catch(_){}port=null;setState(false);}
+   }
+ }
+ async function closePort(){
+   reading=false;
+   try{if(readerSerial)await readerSerial.cancel()}catch(_){}
+   try{if(loopPromise)await loopPromise}catch(_){}
+   if(port){try{await port.close()}catch(_){}port=null;}
+   buffer='';setState(false);say('Leitor USB desconectado.');
+ }
+ connect.addEventListener('click',async()=>{
+   if(reading)return;
+   connect.disabled=true;
+   try{
+     // Exige escolha explícita do usuário; não solicita portas silenciosamente.
+     port=await navigator.serial.requestPort();
+     await port.open({baudRate:9600,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+     reading=true;buffer='';setState(true);
+     say('Lendo a porta serial (9600, 8N1). Aponte o Honeywell para o código inferior do romaneio.');
+     loopPromise=readLoop(port);
+   }catch(e){
+     try{if(port)await port.close()}catch(_){}port=null;reading=false;setState(false);
+     say(e?.name==='NotFoundError'?'Seleção cancelada.':'Não foi possível conectar: '+(e?.message||e)+'. Feche o PuTTY e tente novamente.');
+   }
  });
- if(!otSupplier_('HAYTEK','','231126-156'))throw new Error('HAYTEK rejeitado');
- if(otSupplier_('ZEISS','','231126-156'))throw new Error('ZEISS aceito como HAYTEK');
- if(otSupplier_('HAYTEK','','4606789'))throw new Error('HAYTEK aceito como numérico');
- Logger.log('Formatos do pedido e fornecedor aprovados. Nenhuma gravação.');
-}
+ disconnect.addEventListener('click',closePort);
+ navigator.serial.addEventListener?.('disconnect',()=>{if(reading)closePort();});
+})();
+
+</script></body></html>
